@@ -1,0 +1,47 @@
+# Run by hand (Actions > Release > Run workflow) with a tag like v1.2.3: builds that version, then publishes a
+# GitHub release with ListenBee-v1.2.3.zip, whose contents go straight into MusicBee's Plugins folder.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g., v1.0.0)'
+        required: true
+
+permissions:
+  contents: write # creating the tag and release
+
+jobs:
+  release:
+    runs-on: windows-latest # net48 needs the .NET Framework targeting pack that the Windows image ships
+    env:
+      TAG: ${{ inputs.release_tag }} # via env, not inlined into scripts, so the input can't inject commands
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags and history for the changelog
+
+      - name: Build
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "Release tag must look like v1.2.3, got '$env:TAG'" }
+          dotnet build -c Release "-p:Version=$($env:TAG.TrimStart('v'))"
+          Get-ChildItem dist | Compress-Archive -DestinationPath "ListenBee-$env:TAG.zip"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ListenBee-${{ inputs.release_tag }}
+          path: ListenBee-${{ inputs.release_tag }}.zip
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $prev = git describe --tags --abbrev=0 2>$null
+          $notes = if ($prev) { git log "$prev..HEAD" --pretty=format:'- %h %s' } else { "- Initial release of ListenBee $env:TAG" }
+          $notes | Set-Content notes.md
+          gh release create $env:TAG "ListenBee-$env:TAG.zip" --target $env:GITHUB_SHA --title "ListenBee $env:TAG" --notes-file notes.md

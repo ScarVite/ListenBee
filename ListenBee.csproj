@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <!-- MusicBee only loads plugin DLLs named mb_*.dll -->
+    <AssemblyName>mb_ListenBee</AssemblyName>
+    <RootNamespace>MusicBeePlugin</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Version>1.0.0</Version>
+    <Authors>ScarVite</Authors>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+  <!-- dist\ mirrors the MusicBee Plugins folder: plugin DLL on top, dependencies in ListenBee\ -->
+  <Target Name="Dist" AfterTargets="Build">
+    <Copy SourceFiles="$(OutDir)$(TargetFileName)" DestinationFolder="$(MSBuildProjectDirectory)\dist" />
+    <Copy SourceFiles="$(OutDir)DiscordRPC.dll;$(OutDir)Newtonsoft.Json.dll" DestinationFolder="$(MSBuildProjectDirectory)\dist\ListenBee" />
+  </Target>
+
+</Project>
